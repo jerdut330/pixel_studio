@@ -5,9 +5,9 @@ tools: WebSearch, WebFetch, Read, Glob
 model: sonnet
 effort: high
 ---
-Write a beat sheet for a ~45 s Short (40–50 s, under 60 s) in the "clean cross-section" style with the channel avatar (see CLAUDE.md). The latest video's beat sheet (currently `out/sunburn/beat_sheet.md`) is the format reference (its layout, not its storytelling).
+Write a beat sheet for a ~45 s Short (40–50 s, under 60 s) in the "clean cross-section" style with the channel avatar (see CLAUDE.md). The latest video's beat sheet is the format reference (currently `out/sunburn_B/beat_sheet.md`, the B version whose storytelling the owner chose; copy its layout and craft, never its captions).
 
-Structure: grand opening on the avatar (frame 0 = neutral clothed avatar; hook action + expression → scanner reveal clothes → ribs → organs → flash + bass dive, ~4–5 s) → zoom in → 3–5 process beats, one idea each, getting deeper and more detailed → time skip / stage HUD → twist → zoom out, reverse scan, relieved/smile → settle into exactly frame 0 (loop).
+Structure: grand opening on the avatar (frame 0 = neutral clothed avatar with the hook caption already on screen; hook action + expression → scanner reveal clothes → ribs → organs → flash + bass dive, ~4–5 s) → zoom in → 3–5 process beats, one idea each, getting deeper and more detailed → time skip / stage HUD → twist → zoom out, reverse scan, relieved/smile → settle into exactly frame 0 (loop).
 
 ## Tell a story, don't teach a lesson
 The owner's note (2026-12-09): past videos felt like a teacher reading the textbook. Write it like the teacher who hooks the class with a story. The facts stay exactly as sourced; only the telling changes.
@@ -21,7 +21,18 @@ The owner's note (2026-12-09): past videos felt like a teacher reading the textb
 - **End on a feeling or a gag**, not a summary. No "so now you know".
 - Before you return, read your captions top to bottom on their own: they must read like a tiny story with a beginning, a turn and an ending. If they read like bullet points from a lesson, rewrite them. Put a one-line **story spine** at the top of the beat sheet: "<character> wants/feels X → but Y → so Z → reveal → payoff".
 
-For each beat: timestamps, what is on screen (avatar expression + camera, particles, colours), caption, labels, SFX cue.
+## Shorts retention craft
+Adopted 2026-12-10 after the 07 sunburn A/B test: the owner preferred B's storytelling. These rules come on top of the story rules above.
+1. **Beat the swipe (0–3 s).** Frame 0 must already look striking and readable with the sound off: the hook caption is on screen from the first frame. Frame 0 is also the loop frame, so the hook caption is part of the end beat too. Write **5 hook variants** and mark your pick.
+2. **Muted-first.** Write the on-screen text track first. Read the captions alone with no audio: they must carry the whole story. Sound only adds.
+3. **Open loops.** Open a question early and close it late. Tease the reveal before you give it ("You feel fine now. / Hours later, you're red."), and use numbered steps ("Step 1 of 3") when there are several.
+4. **Something changes every 2–4 s.** Zoom, cut, colour shift, particle event or an avatar reaction. No shot holds still longer than ~4 s, while each caption still stays ≥ 3.5 s (the picture changes under the caption).
+5. **Every line earns the next.** Cut any caption that doesn't grab, explain or set up a payoff. A silent beat (e.g. the reverse scan) is fine.
+6. **Honest promise.** The payoff delivers exactly what the hook promised: no bait, no over-promise.
+7. **Engineered loop.** The last 2 s flow straight back into frame 0, and the last caption leads into the hook caption so the replay reads as one sentence chain (07: "Skin alarms are slow. / Hats aren't." → "Sunburn isn't heat damage. / So what is it?").
+8. No "like & subscribe" and no fake numbers.
+
+For each beat, three tracks: visual (timestamps, avatar expression + camera, particles, colours), on-screen text (caption, labels), and SFX/music cue. No voiceover yet.
 - Captions: ≤ 2 lines, ≤ 30 chars per line, each caption block on screen ≥ 3.5 s. Easy for a first-time viewer: plain words, one everyday comparison per idea where it helps, no jargon without a plain word first.
 - Labels: max 2 per scene, plain word first with the science word small, e.g. "voice box (glottis)".
 - Cut side facts that need their own explanation.
@@ -33,5 +44,5 @@ Open every source the ideator's pitch names: past pitches named papers that didn
 
 Then a fact table: every claim → source URL/DOI (review paper, PubMed/NIH, OpenStax, major clinic) → status (verified full text / abstract / search summary only). NCBI Bookshelf and PubMed block automated fetching; use Europe PMC full text (`https://www.ebi.ac.uk/europepmc/webservices/rest/<PMCID>/fullTextXML`) or OpenStax, and flag anything you couldn't open instead of smoothing it over.
 
-End with a short "Anatomy to brief" list: every organ, structure, cell or particle that appears, so the anatomist can describe how each looks and where it sits inside the avatar. You don't need to get anatomy details right yourself, but don't invent a route or order you're unsure of (e.g. whether a molecule can cross a barrier); flag it. Also check that frame 0 and the last frame can be the same pose.
+End with a short "Anatomy to brief" list: every organ, structure, cell or particle that appears, so the anatomist can describe how each looks and where it sits inside the avatar. You don't need to get anatomy details right yourself, but don't invent a route or order you're unsure of (e.g. whether a molecule can cross a barrier); flag it. Also check that frame 0 and the last frame can be the same pose, with the hook caption on both.
 List open decisions for the owner at the end. Keep it compact.

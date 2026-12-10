@@ -14,7 +14,7 @@ Notes, style guide and video plans live in the Obsidian vault: `Documents/Obsidi
   - 04 Brain freeze: `scenes_brainfreeze.py`, `audio_brainfreeze.py`, `render_brainfreeze.py` → `out/brainfreeze.mp4`
   - 05 Stomach growling: `scenes_stomachgrowl.py`, `audio_stomachgrowl.py`, `render_stomachgrowl.py` → `out/stomachgrowl.mp4`
   - 06 Cracking knuckles: `scenes_knuckles.py`, `audio_knuckles.py`, `render_knuckles.py` → `out/knuckles.mp4`; v2 with smoother hands: `scenes_knuckles_v2.py`, `render_knuckles_v2.py` → `out/knuckles_v2.mp4`
-  - 07 Sunburn (current reference): `scenes_sunburn.py`, `audio_sunburn.py`, `render_sunburn.py` → `out/sunburn.mp4`; B version (A/B storywriter test): `scenes_sunburn_b.py`, `audio_sunburn_b.py`, `render_sunburn_b.py` → `out/sunburn_b.mp4`
+  - 07 Sunburn (current reference): `scenes_sunburn.py`, `audio_sunburn.py`, `render_sunburn.py` → `out/sunburn.mp4`; B version (won the A/B storywriter test; reference for caption and loop code): `scenes_sunburn_b.py`, `audio_sunburn_b.py`, `render_sunburn_b.py` → `out/sunburn_b.mp4`
 - `kit.py`: shared drawing helpers (backdrop, dither, camera, labels, shading, particles) used by every video; new scene files import from here. Organ drawing still comes from the older scene files, so leave them in place.
 - `fonts/`: Silkscreen + Press Start 2P (OFL licence)
 
