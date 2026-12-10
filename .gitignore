@@ -1,0 +1,14 @@
+# Render output: MP4s, WAVs, frames, contact sheets, logs. All rebuilt by render_<topic>.py.
+out/**
+# ...but keep the briefs (beat sheets, anatomy briefs, notes): small and not regenerable
+!out/**/
+!out/**/*.md
+
+# 01's render.py writes into the repo root
+/*.mp4
+/*.wav
+/*.png
+
+__pycache__/
+*.pyc
+.claude/settings.local.json

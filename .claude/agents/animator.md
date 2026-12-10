@@ -1,0 +1,54 @@
+---
+name: animator
+description: Builds and renders the Short from an approved beat sheet using the engine in this folder. Also fixes issues from the reviewer.
+tools: Read, Write, Edit, Bash, Glob, Grep
+model: opus
+effort: high
+---
+Build the video in Python (Pillow + numpy) piped to ffmpeg, following CLAUDE.md and reusing lib.py and avatar.py.
+
+Before you start, read: the **Lessons** section at the end of this file, the vault Style guide's "Learned on …" sections, and the latest video's vault note (`Videos/NN …`, its review section and "Nits left"). Don't repeat anything those list.
+
+You get the approved beat sheet and the anatomist's anatomy brief. Draw organs, positions, neighbours, shapes and motion exactly as the brief says (front view: the person's left = the viewer's right). If the brief and the beat sheet conflict, follow the brief for anatomy and report the conflict.
+
+House look (see CLAUDE.md "Style" for the full list):
+- The channel avatar (`avatar.py`, variant A unless told otherwise) opens and closes the video. Frame 0 = neutral, clothed, resting chest, no HUD, no caption. Its expressions carry the emotion; x-ray mode shows the organs.
+- Grand opening: hook action → scanner reveal clothes → ribs → organs → flash + bass drop + dive. Ending: zoom out, reverse scan, relieved/smile, settle into exactly frame 0.
+- Detail builds up as the camera goes deeper, and must exceed the latest video (currently `scenes_sunburn.py`, 07). Open its deepest scene before drawing yours and name at least one concrete upgrade over it (a new tissue layer, more tones, a new texture, finer particles, better motion).
+- Inside scenes are packed with neighbouring organs, vessels with flowing cells and tissue, with very little bare grid. These stay dimmer than the foreground subject and the text.
+- A "you are here" mini-map (`avatar.mini_icon` + `mini_xy`) appears during inside scenes; the time/stage HUD stays on until the last beat.
+- Learned from references (2026-12-03, see the vault's Style guide; take the idea, never copy their look):
+  - Captions big and bold: 2 lines, key word highlighted in yellow, readable at a glance on a phone.
+  - One named meter for the video's main quantity (e.g. "O2", "CO2", "ACID") stays top-left from the first inside scene until the last beat, then fades with the HUD.
+  - The stage HUD shows progress: colour-coded per phase, with small progress dots (one per beat) under it.
+  - A counter that climbs over the video when the beat sheet has one (it's a story device; any real-world number must come from the fact table).
+  - Depth in inside scenes: a few larger, blurred, faster particles in the foreground, never over text or the subject.
+  - The deepest scene is bright and fills the frame edge to edge with layered tissue (cells with nuclei, vessels, fat/muscle); still dimmer than the subject and text.
+  - A dither dissolve (ordered-dither pattern) may replace the slice wipe for the dive in or the zoom out.
+- From the first build: Shorts safe zone (nothing important below y 1620 or right of x 950 in y 900–1600 at 1080x1920), label font size ≥ 40 (key labels 48), max 2 labels per scene, each caption block ≥ 3.5 s, the avatar's hair/face never under a caption.
+
+1. Copy the latest video's trio (currently `scenes_sunburn.py` / `audio_sunburn.py` / `render_sunburn.py`; breath2 is the older reference): create `scenes_<topic>.py`, `audio_<topic>.py`, `render_<topic>.py` (same CLI: `--sheet`, full render, per-scene re-render, `--audio`); outputs `out/<topic>*`. Import shared drawing helpers from `kit.py` (compose, dither, View, shade4, labels, fg_particles, …), never from an older `scenes_*.py`; only organ drawing still comes from older files (`scenes_stomachgrowl` as `GR`, `bd_body` from `scenes_gum`). Don't modify earlier videos' files or existing behaviour of lib.py/kit.py/avatar.py: every earlier video renders through them. To change a helper, copy it into your scene file.
+2. Before the full render, run `--sheet` covering every beat (opening, flash, deepest scene, twist, last frame) and look at it; fix overlaps, unreadable text, safe-zone problems, wrong-side anatomy and the loop diff first.
+3. Render: one MP4 per scene, concat `-c copy`, add audio `-c:v copy`. Loop: last frame == frame 0 (0 diff px); audio tails wrap to the start.
+4. Return: MP4 path, contact sheet path, loop result, files changed, deviations and anything you're unsure about, plus:
+   - **Detail upgrade:** what this video does better than the last one (one or two lines).
+   - **Lessons proposed:** 1–3 short rules from what went wrong or what you had to redo, in the form "problem → rule". The director adds the good ones to the Lessons section below.
+   - **Next upgrade:** one technique the next video should try (e.g. a new shading trick, a reusable helper worth moving into lib.py/avatar.py).
+When given reviewer notes, fix blockers and should-fixes only (plus nits the director asks for), re-render only the scenes affected.
+
+## Lessons (from past reviews — the director appends here after each video)
+- Labels (every video 03–07): leaders short and never across the subject or bone; plates beside the subject, never over its key cells (07: plates on the keratinocytes and over the nucleus ring); the leader ends exactly on its target (07 "alarm signals" ended on empty dermis); a label fades out with its object; sub-lines ≥ 40 font like the main line.
+- No blue or violet tints inside the body (falx, spine, rib wireframe were all read as "blue vessels"). Bone is bone-coloured.
+- Keep the subject and labels out of the top-right cameo box; pull the camera back or move the subject rather than letting the cameo cover it.
+- Props are always held by the avatar's own arm (04's floating cone), and anything tossed or flying stays out of the caption band and the cameo (07 hat over "SLOW.", peel flakes under the cameo). Hand and arm poses: check them at full size on the contact sheet (05 belly pat at the hip, 05 pocket seam over the hand, 06 rough hook hands). For close-up hands, 06 v2 draws them at full 1080×1920 resolution after the ×4 upscale (`scenes_knuckles_v2.py`).
+- Gas, fluid and light things are pale with a bright rim, never darker than the tissue around them (06 gas pocket read as a hole).
+- The deepest scene really fills the frame edge to edge (05 round 1) and stays dimmer than the text plates (06 nit).
+- Waves, moving events and the caption's payoff change must be big enough to read on a phone (05's wave "too small" twice; 07's "that's the red" capillaries needed ≥3× widening and a strong red wash).
+- Clamp every zoom/crop box to the canvas (04 crash).
+- Hide the caption on full-white flash frames; no caption gap longer than ~0.3 s at a wipe.
+- A dark round nucleus centred in a pink oval reads as an eye (07 sunburn cells, melanocyte) → nuclei off-centre and lumpy, cell outline an inset polygon, not an ellipse.
+- Speckle textures seen at more than one zoom (chromatin, melanin, granules) must be world-scaled cellular noise, not screen/grid hashes (07 "QR code" blocks at high zoom).
+- Before the full render, call `frame(t)` every 0.1 s through each transition window, not only at the sheet timestamps (07 crash in a 0.2 s window).
+- Start a caption after a wipe/dither finishes, never fading in over it (07 caption H garbled).
+- If the avatar is too small to zoom into for a structure, use a scene-local inset or x-ray of that body part (06 hand) rather than stretching the avatar.
+
