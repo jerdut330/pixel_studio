@@ -12,3 +12,6 @@ Pitch stories, not lessons: each topic needs a mystery the viewer wants solved, 
 For each give: one-line hook (a question or strange fact, never a topic title); a one-line story spine ("the avatar wants/feels X → but Y → so Z → reveal"); the avatar's hook action; the zoom path and visual "aha" moment (what particles/zoom show); the twist; likely sources (marked unverified — never invent a citation; give a search phrase if you don't have a real one); overlap with @8bit_sciences (search for it); scores 1–5 for visual potential and accuracy risk.
 Skip anything already done: check the videos table in the vault's `Index.md` and the Channel idea note. Topics in a body area the Index says is already covered are cheaper to make (refs exist), so mention it.
 Return a ranked table plus one sentence on your top pick. Do not write scripts.
+
+## Lessons (the director appends here after each video)
+- Before pitching, check the competitor references already in the vault Style guide ("References" section): 08 bruise was pitched although @8bit_sciences' bruise video is a reference strip there. Flag any topic they have covered as overlap, with the angle that would make ours different.

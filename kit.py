@@ -224,3 +224,94 @@ def _keys(keys, t):
         if t0 <= t <= t1:
             u = eio((t - t0) / (t1 - t0))
             return (lerp(e0[0], e1[0], u), lerp(e0[1], e1[1], u)), (lerp(h0[0], h1[0], u), lerp(h0[1], h1[1], u))
+
+
+# ---- added 2026-12-10 for 08 bruise: the "any-zoom" tissue renderer (NEW names only; nothing above changed) ----------
+# Organs become layer bands + cell parameters. Everything is world-locked cellular noise, so a texture seen at zoom 1 is the
+# same tissue at zoom 20 (no screen-grid "QR code" speckle): per-cell domed 4-tone lighting, borders that stay ~1 screen px at
+# any zoom, a polygon-inset "shrink a cell" pass, off-centre lumpy nuclei, world-scaled granules. First used by
+# scenes_bruise.py (fat lobules, epidermis, osteons, macrophage interior).
+def vor2(gx, gy, seed, jit=0.75):
+    """cellular noise in cell units: (d1, d2-d1, seed ix, seed iy, offset x, offset y from the seed) (07's vor2, moved)"""
+    ix, iy = np.floor(gx), np.floor(gy)
+    d1 = np.full(gx.shape, 9.0); d2 = np.full(gx.shape, 9.0)
+    kx = np.zeros(gx.shape); ky = np.zeros(gx.shape); rx = np.zeros(gx.shape); ry = np.zeros(gx.shape)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            cx, cy = ix + dx, iy + dy
+            px_ = cx + 0.5 + jit * (hsh(cx, cy, seed) - 0.5); py_ = cy + 0.5 + jit * (hsh(cx, cy, seed + 3.1) - 0.5)
+            ux, uy = gx - px_, gy - py_
+            dd = np.hypot(ux, uy)
+            c = dd < d1
+            d2 = np.where(c, d1, np.minimum(d2, dd)); d1 = np.where(c, dd, d1)
+            kx = np.where(c, cx, kx); ky = np.where(c, cy, ky); rx = np.where(c, ux, rx); ry = np.where(c, uy, ry)
+    return d1, d2 - d1, kx, ky, rx, ry
+
+def tone_idx(v, off=(0, 0)):
+    """value field 0..1 -> 4-tone ramp index with ordered dither between tones. Any shape: a sub-window of the canvas
+    passes its top-left corner as off=(y0, x0) so the dither stays locked to the screen."""
+    v = np.asarray(v, float)
+    if v.shape == BAYF.shape and off == (0, 0): b = BAYF
+    else: b = BAYER4[(np.arange(v.shape[0])[:, None] + off[0]) % 4, (np.arange(v.shape[1])[None, :] + off[1]) % 4]
+    return np.clip(np.floor(v * 4 + b - 0.5), 0, 3).astype(np.int8)
+
+def paint(a, m, rmp, v, off=(0, 0)):
+    """fill mask m with ramp rmp (outline + 4 tones) by value field v (no outline); off = window corner (see tone_idx)"""
+    if not m.any(): return
+    v = np.broadcast_to(v, m.shape)
+    a[m] = np.array(rmp[1:5], np.uint8)[tone_idx(v, off)[m]]
+
+def blend_px(a, m, col, k):
+    if k <= 0 or not m.any(): return
+    a[m] = (a[m].astype(float) * (1 - k) + np.array(col, float) * k).astype(np.uint8)
+
+class Cells:
+    """A sheet of cells for one camera: Cells(WX, WY, z, (sx, sy), seed, jit, off). WX/WY = world coords of every canvas
+    pixel (View.WX/WY), z = zoom, (sx, sy) = cell size in world units. Per-pixel fields: d1, gap (d2-d1 in cell units),
+    kx/ky (cell id), rx/ry (offset from the cell's seed, world units), nx/ny (offset / half cell size), h (per-cell hash).
+      border(px)      cell borders ~px screen pixels wide at any zoom
+      inside(inset)   polygon inset: the cell shrunk away from its borders (a gap opens; "shrink a cell")
+      dome(...)       domed light from the top-left, darker toward the border, per-cell tone variation -> value 0..1
+      nucleus(...)    off-centre, lumpy nucleus per cell (never a centred round dot: reads as an eye)
+      paint(a, m, ramp, ...)  one call: domed 4-tone cells + zoom-scaled 1-px borders in ramp[0]"""
+    def __init__(self, WX, WY, z, size, seed=0.0, jit=0.75, off=(0.0, 0.0)):
+        self.z, self.sx, self.sy, self.seed = z, float(size[0]), float(size[1]), seed
+        gx, gy = (WX - off[0]) / self.sx, (WY - off[1]) / self.sy
+        self.d1, self.gap, self.kx, self.ky, rx, ry = vor2(gx, gy, seed, jit)
+        self.rx, self.ry = rx * self.sx, ry * self.sy
+        self.nx, self.ny = rx * 2.0, ry * 2.0
+        self.h = hsh(self.kx, self.ky, seed + 0.5)
+    def ident(self): return self.kx * 1000.0 + self.ky
+    def border(self, px=0.8, lo=0.02):
+        return self.gap < max(lo, px / (min(self.sx, self.sy) * self.z))
+    def inside(self, inset=0.0):
+        return self.gap > inset
+    def dome(self, light=(-0.6, -0.5), k=0.32, base=0.62, rim=0.25, var=0.08, inset=0.0):
+        v = base + k * (self.nx * light[0] + self.ny * light[1])
+        v = v - rim * np.clip(1 - (self.gap - inset) / 0.22, 0, 1) + var * (self.h - 0.5)
+        return v
+    def nucleus(self, off=(-0.18, -0.12), r=(0.34, 0.27), lump=0.2, jit=0.14, seed=0.0):
+        ox = off[0] + jit * (hsh(self.kx, self.ky, self.seed + seed + 1.7) - 0.5) * 2
+        oy = off[1] + jit * (hsh(self.kx, self.ky, self.seed + seed + 2.9) - 0.5) * 2
+        dx, dy = self.nx - ox, self.ny - oy
+        ang = np.arctan2(dy, dx)
+        rr = 1 + lump * (0.55 * np.sin(3 * ang + self.h * 6.283) + 0.45 * np.sin(5 * ang + self.h * 17.0))
+        q = np.hypot(dx / r[0], dy / r[1]) / rr
+        return q < 1, q, dx, dy
+    def paint(self, a, m, ramp, light=(-0.6, -0.5), k=0.32, base=0.62, rim=0.25, var=0.08, inset=0.0, border_px=0.8):
+        """domed 4-tone cells inside mask m; inset > 0 leaves the gaps unpainted (returns the painted mask)"""
+        cm = m & self.inside(inset)
+        paint(a, cm, ramp, self.dome(light, k, base, rim, var, inset))
+        if border_px > 0:
+            a[cm & (self.gap < inset + max(0.02, border_px / (min(self.sx, self.sy) * self.z)))] = ramp[0]
+        return cm
+
+def speckle(WX, WY, size, seed, density=0.5, rad=0.3):
+    """world-scaled granules (chromatin, ribosomes, pigment): dots of radius rad (cell units) on a jittered grid of
+    `size` world units; density = fraction of grid points that carry a dot"""
+    d1, _, kx, ky, _, _ = vor2(WX / size, WY / size, seed)
+    return (d1 < rad) & (hsh(kx, ky, seed + 2.2) < density)
+
+def bands(WY, edges):
+    """layer bands top -> bottom: edges = [y0, y1, ...] (floats or per-pixel arrays) -> [mask(y0<=Y<y1), ...]"""
+    return [(WY >= e0) & (WY < e1) for e0, e1 in zip(edges, edges[1:])]

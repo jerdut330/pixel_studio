@@ -46,3 +46,7 @@ Then a fact table: every claim → source URL/DOI (review paper, PubMed/NIH, Ope
 
 End with a short "Anatomy to brief" list: every organ, structure, cell or particle that appears, so the anatomist can describe how each looks and where it sits inside the avatar. You don't need to get anatomy details right yourself, but don't invent a route or order you're unsure of (e.g. whether a molecule can cross a barrier); flag it. Also check that frame 0 and the last frame can be the same pose, with the hook caption on both.
 List open decisions for the owner at the end. Keep it compact.
+
+## Lessons (the director appends here after each video)
+- Write avatar actions the sprite can do (`avatar.py`): its arms reach about to the hip, never the shin or feet; its legs are trousers unless an outfit overlay is asked for; full body including feet only fits at camera zoom < 1 (08: "both hands on the shin" was impossible). When unsure, describe the intent and let the anatomist pick the pose.
+- The second step of a pigment change is not always a cut: match the verb to the chemistry the fact table supports (08 "Snip again: yellow" for a reduction step).
