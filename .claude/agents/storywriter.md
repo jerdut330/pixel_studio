@@ -50,3 +50,7 @@ List open decisions for the owner at the end. Keep it compact.
 ## Lessons (the director appends here after each video)
 - Write avatar actions the sprite can do (`avatar.py`): its arms reach about to the hip, never the shin or feet; its legs are trousers unless an outfit overlay is asked for; full body including feet only fits at camera zoom < 1 (08: "both hands on the shin" was impossible). When unsure, describe the intent and let the anatomist pick the pose.
 - The second step of a pigment change is not always a cut: match the verb to the chemistry the fact table supports (08 "Snip again: yellow" for a reduction step).
+- Keep the twist's key word out of every earlier caption and label; tease instead (09: "wrapped smells" at 17 s gave away "wrapped up" at 33 s).
+- One numbered counter per video (09 ran "Suspect n of 3" straight into "Step n of 3").
+- Microbes and fluids only do what they can: skin bacteria don't swim or crawl, ducts hold a liquid column, not loose drops (09).
+- No caption gap over ~3 s in the ending; start the last caption with the gag's build-up (09 had 4 s of silence).

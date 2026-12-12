@@ -69,4 +69,4 @@ Front view: person's right = viewer's LEFT.
 The note(s) you created or added to (paths), how many images per structure, the best ref for each structure, what's still missing, and any images with wrong labels or a mirrored view.
 
 ## Lessons (the director appends here after each video)
-- Process diagrams were missing two videos running (06 cavitation, 07 capillaries widening, sunburn-cell close-up) → for every process verb in the beat sheet, search textbook/open-access figures (OpenStax, Europe PMC figures) early, and list what's missing in your report so the anatomist can describe it in words.
+- Process diagrams keep going missing (06 cavitation, 07 capillaries widening, sunburn-cell close-up, 09 precursor uptake and cleavage) → for every process verb in the beat sheet, search textbook/open-access figures (OpenStax, Europe PMC figures) early, and list what's missing in your report so the anatomist can describe it in words.

@@ -315,3 +315,133 @@ def speckle(WX, WY, size, seed, density=0.5, rad=0.3):
 def bands(WY, edges):
     """layer bands top -> bottom: edges = [y0, y1, ...] (floats or per-pixel arrays) -> [mask(y0<=Y<y1), ...]"""
     return [(WY >= e0) & (WY < e1) for e0, e1 in zip(edges, edges[1:])]
+
+
+# ---- added 2026-12-12 for 09 sweat: one cell, edge to edge, from a parameter list (NEW names only; nothing above changed) ----
+# cell_interior(view, spec) paints the inside of any cell at any zoom. A cell type = a spec dict (see scenes_sweat.BACT_SPEC:
+# a Gram-positive bacterium: mesh wall + bilayer, packed ribosomes, a DNA tangle, no nucleus). Everything is world-locked.
+#   depth      f(X, Y) -> (dep, s): dep = world units inside the outer surface (> 0 = inside the cell), s = arc length along it
+#   outside    f(a, m, v, dep, s): paints everything outside the cell (m = mask)
+#   envelope   layers from the outer surface inward, each dict(kind, w, ...):
+#                "fuzz"    w world units of loose threads OUTSIDE dep 0: cols=(thread, dot)
+#                "mesh"    porous diagonal lattice: hole, strand, light, node colours + k = mesh size in world units
+#                "bilayer" two rows of heads with tails between (two lines at low zoom): head, shade, tail, gap colours
+#                "plain"   flat band: ramp
+#   cytoplasm  dict(ramp, base, sway)          4-tone streaming ground
+#   specks     [dict(size, seed, density, rad, col)]   world-scaled grain
+#   nucleoid   dict(q=f(X, Y) (< 1 inside), fill=ramp, strands=[[world pts]], cols=(dark, mid, light), w, amp, pitch)
+#              a membrane-free DNA tangle: each strand is drawn as a twisted pair (one line at low zoom)
+#   ribosomes  dict(size, r, seed, density, ramps=[ramp, ...], drift=(dx, dy), thin=f(X, Y) -> 0..1)   two-subunit dots
+#   bodies     [f(a, v, cyt_mask)]             anything else (vesicles, a nucleus, mitochondria ...)
+# Returns dict(base, dep, s, cell, cyt, bands={kind: mask}).
+def _mesh_band(a, m, dep, s, z, L):
+    k = L['k']
+    p1, p2 = (s + dep) / k, (s - dep) / k
+    f1 = np.abs(p1 - np.floor(p1) - 0.5); f2 = np.abs(p2 - np.floor(p2) - 0.5)
+    lw = max(0.11, 0.62 / (k * z))
+    a[m] = L['hole']
+    st2 = m & (f2 < lw); st1 = m & (f1 < lw)
+    a[st2] = L['strand']; a[st1] = L['light']
+    if k * z >= 9:                                                     # lit edge of the strands + sugar beads on the nodes
+        a[m & (f1 >= lw) & (f1 < lw + 0.8 / (k * z)) & (p1 - np.floor(p1) > 0.5)] = mix(L['light'], L['hole'], 0.55)
+        a[m & (f2 >= lw) & (f2 < lw + 0.8 / (k * z)) & (p2 - np.floor(p2) > 0.5)] = mix(L['strand'], L['hole'], 0.55)
+        nd = m & (np.hypot(f1, f2) < max(0.2, 1.2 / (k * z)))
+        a[nd] = L['node']
+
+def _bilayer_band(a, m, dep, s, z, L, d0):
+    w = L['w']; u = (dep - d0) / w
+    if w * z < 5:
+        a[m] = L['gap']; a[m & (u < 0.5)] = L['head']; a[m & (u >= 0.5)] = L['shade']; return
+    hs = L.get('pitch', 1.2)
+    f = s / hs; fr = f - np.floor(f) - 0.5
+    a[m] = L['gap']
+    a[m & (np.abs(fr) < 0.24) & (u > 0.2) & (u < 0.8) & (np.abs(u - 0.5) > 0.06)] = L['tail']
+    r = min(0.46, 0.27 * w / hs)
+    for uc in (0.2, 0.8):
+        dd = np.hypot(fr, (u - uc) * w / hs)
+        hm = m & (dd < r)
+        a[hm] = L['head']; a[hm & (fr + (u - uc) * w / hs > r * 0.45)] = L['shade']
+
+def ribosome_dots(a, v, m, R):
+    """packed ribosomes inside mask m: big + small subunit, random tilt, domed 3-tone light, 1-px dark rim; R = spec dict"""
+    z, r = v.z, R['r']; dx, dy = R.get('drift', (0.0, 0.0)); sz = R['size']
+    d1, gap, kx, ky, rx, ry = vor2((v.WX - dx) / sz, (v.WY - dy) / sz, R['seed'], R.get('jit', 0.8))
+    rx, ry = rx * sz, ry * sz
+    h = hsh(kx, ky, R['seed'] + 1.3); an = hsh(kx, ky, R['seed'] + 2.1) * 6.283
+    keep = hsh(kx, ky, R['seed'] + 4.7)
+    cx, cy = v.WX - rx, v.WY - ry                                     # the dot's own centre: thinning is per dot, never a cut
+    dens = R['density'] * (R['thin'](cx, cy) if 'thin' in R else 1.0)
+    on = m & (keep < dens) & (np.hypot(rx, ry) < 1.4 * r)
+    jit = R.get('jit', 0.8); cen = lambda i, j: (i + 0.5 + jit * (hsh(i, j, R['seed']) - 0.5), j + 0.5 + jit * (hsh(i, j, R['seed'] + 3.1) - 0.5))
+    ox, oy = cen(kx, ky); lim = 2.25 * r / sz
+    for i in (-1, 0, 1):                                              # two dots too close: only one stays (dots are never cut in half)
+        for j in (-1, 0, 1):
+            if i or j:
+                nx, ny = cen(kx + i, ky + j)
+                on &= ~((np.hypot(nx - ox, ny - oy) < lim) & (hsh(kx + i, ky + j, R['seed'] + 1.3) < h) & (hsh(kx + i, ky + j, R['seed'] + 4.7) < R['density']))
+    ca, sa = np.cos(an), np.sin(an)
+    u, w = rx * ca + ry * sa, -rx * sa + ry * ca
+    qb = np.hypot((u + 0.18 * r) / (0.86 * r), w / r); qs = np.hypot((u - 0.62 * r) / (0.46 * r), w / (0.78 * r))
+    big, small = on & (qb < 1), on & (qs < 1) & ~(qb < 1)
+    rim = min(0.4, 1.0 / (0.8 * r * z))
+    val = 0.62 - 0.36 * (rx + ry) / r
+    if r * z > 6: val = val + 0.16 * (speckle(rx + kx * 31.0, ry + ky * 17.0, r * 0.42, 5.0, 0.6, 0.34) - 0.3)
+    n = len(R['ramps'])
+    for i, rp in enumerate(R['ramps']):
+        sel = (h * n).astype(int) == i
+        paint(a, big & sel, rp, val); paint(a, small & sel, rp, val - 0.2)
+        a[(big & sel) & (qb > 1 - rim)] = rp[0]; a[(small & sel) & (qs > 1 - 1.6 * rim)] = rp[0]
+    return big | small
+
+def dna_tangle(a, v, m, N):
+    """membrane-free DNA tangle: a pale dithered cloud + scribbled strands (a twisted pair with rungs once zoomed in)"""
+    q = N['q'](v.WX, v.WY); z = v.z
+    cl = m & (q < 1) & (BAYF < np.clip((1 - q) * 2.2, 0, 1))
+    paint(a, cl, N['fill'], 0.75 - 0.5 * q)
+    lay = Image.fromarray(a); d = ImageDraw.Draw(lay)
+    dk, md, lt = N['cols']; w = max(1, int(round(N['w'] * z)))
+    for pts in N['strands']:
+        P_ = v.P(pts)
+        if N['amp'] * z < 2.2:
+            d.line([(x, y + 1) for x, y in P_], fill=dk, width=w); d.line(P_, fill=md, width=w); continue
+        A, B, L = [], [], 0.0
+        for i, (x, y) in enumerate(P_):
+            x0, y0 = P_[max(0, i - 1)]; x1, y1 = P_[min(len(P_) - 1, i + 1)]
+            tl = math.hypot(x1 - x0, y1 - y0) or 1.0; nx, ny = -(y1 - y0) / tl, (x1 - x0) / tl
+            L += math.hypot(x - x0, y - y0); o = math.sin(L / (N['pitch'] * z) * 2 * math.pi) * N['amp'] * z
+            A.append((x + nx * o, y + ny * o)); B.append((x - nx * o, y - ny * o))
+            if i % 3 == 0 and abs(o) > 1.2: d.line([A[-1], B[-1]], fill=dk, width=1)
+        d.line([(x, y + 1) for x, y in B], fill=dk, width=w + 1); d.line(B, fill=md, width=w)
+        d.line([(x, y + 1) for x, y in A], fill=dk, width=w + 1); d.line(A, fill=lt, width=w)
+    b = np.array(lay); a[m] = b[m]
+
+def cell_interior(v, spec):
+    X, Y, z = v.WX, v.WY, v.z
+    a = np.empty((LH, LW, 3), np.uint8); a[:] = P['bg']
+    dep, s = spec['depth'](X, Y)
+    cell = dep >= 0
+    if 'outside' in spec: spec['outside'](a, ~cell, v, dep, s)
+    d0 = 0.0; bands_ = {}
+    for L in spec.get('envelope', ()):
+        if L['kind'] == "fuzz":
+            w = L['w']; u = -dep / w
+            edge = 0.45 + 0.5 * np.abs(np.sin(s * 0.31 + 1.7 * np.sin(s * 0.083)))
+            fm = (dep < 0) & (u < edge)
+            th = fm & (np.abs(np.sin(s * 1.15 + 1.4 * np.sin(u * 4 + s * 0.2))) < max(0.2, 0.5 / z))
+            a[th] = L['cols'][0]; a[fm & speckle(X, Y, 1.9, 211.0, 0.5, max(0.2, 0.4 / z))] = L['cols'][1]
+            bands_['fuzz'] = fm; continue
+        m = cell & (dep >= d0) & (dep < d0 + L['w'])
+        if L['kind'] == "mesh": _mesh_band(a, m, dep, s, z, L)
+        elif L['kind'] == "bilayer": _bilayer_band(a, m, dep, s, z, L, d0)
+        else: paint(a, m, L['ramp'], 0.7 - 0.4 * (dep - d0) / L['w'])
+        if 'edge' in L: a[m & (dep - d0 < max(0.3, 1.0 / z))] = L['edge']
+        bands_[L['kind']] = m; d0 += L['w']
+    cyt = dep >= d0
+    C = spec['cytoplasm']
+    paint(a, cyt, C['ramp'], C.get('base', 0.5) + C.get('sway', 0.12) * np.sin(X * 0.045 + 1.7 * np.sin(Y * 0.031)) * np.sin(Y * 0.052 + 0.6)
+          + 0.05 * np.sin((X + Y) * 0.13) - 0.3 * np.clip(1 - (dep - d0) / 14.0, 0, 1))
+    for g in spec.get('specks', ()): a[cyt & speckle(X, Y, g['size'], g['seed'], g['density'], g['rad'])] = g['col']
+    if 'nucleoid' in spec: dna_tangle(a, v, cyt, spec['nucleoid'])
+    if 'ribosomes' in spec: ribosome_dots(a, v, cyt & (dep > d0 + spec['ribosomes']['r'] * 0.5), spec['ribosomes'])
+    for f in spec.get('bodies', ()): f(a, v, cyt)
+    return dict(base=a, dep=dep, s=s, cell=cell, cyt=cyt, bands=bands_)
