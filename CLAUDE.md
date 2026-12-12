@@ -62,7 +62,7 @@ python render_sweat.py --sheet            # contact sheet -> out/sweat_sheet.png
 python render_sweat.py                    # render all scenes (1 worker by default, SWEAT_WORKERS=3 worked), concat, add audio -> out/sweat.mp4
 python render_sweat.py gate snip          # re-render only these scenes, then concat + audio again
 python render_sweat.py --audio            # rebuild out/sweat_audio.wav
-python render_sweat.py --alt              # alternate `wrapped` caption only -> out/sweat_alt.mp4
+python render_sweat.py --alt              # unused first wording of the `wrapped` caption -> out/sweat_alt.mp4
 python avatar_sheet.py [A|B]              # avatar design sheet -> out/avatar_sheet.png
 ```
 Every `render_<topic>.py` from breath2 on takes the same arguments. (`render_gum.py` / `render_breath.py` have no `--audio` flag. `render.py` (01) takes no arguments: it renders everything into the repo root.)

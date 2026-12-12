@@ -31,7 +31,7 @@ WIPE_IN = {"cool", "thick", "crowd", "wrapped", "snip", "free", "twist", "end"} 
 WIPE, DISS = 0.5, 0.4
 START = {n: a for n, a, _ in SCN}
 YEL = hx('#ffd84a')
-ALT = os.environ.get("SWEAT_ALT") == "1"      # alternate wording for the `wrapped` scene only (out/sweat_alt.mp4); default = approved caption
+ALT = os.environ.get("SWEAT_ALT") == "1"      # unused first wording for the `wrapped` scene only (out/sweat_alt.mp4); default = the "secret" caption the owner chose
 def ramp(*h): return tuple(hx(c) for c in h)
 def logz(a, b, u): return math.exp(lerp(math.log(a), math.log(b), u))
 def sstep(e0, e1, x): x = np.clip((np.asarray(x, float) - e0) / (e1 - e0), 0, 1); return x * x * (3 - 2 * x)
@@ -320,7 +320,7 @@ CAPS = [(0.0, 3.72, H1),                                                  # gone
         (4.9, 8.5, ["**Suspect 1** of 3: cooling sweat.", "Mostly water. No smell."]),
         (8.9, 12.5, ["**Suspect 2** of 3: thick armpit", "sweat. No smell either."]),          # line break rebalanced
         (12.9, 16.5, ["But your skin has tenants.", "**Suspect 3** of 3: bacteria."]),
-        (16.9, 20.5, ["Thick sweat hides a **secret.**", "Who can open it?"] if ALT else
+        (16.9, 20.5, ["Thick sweat hides a **secret.**", "Who can open it?"] if not ALT else
                      ["The thick sweat hides wrapped", "smells. Who can unwrap them?"]),
         (20.9, 24.5, ["**Step 1** of 3: a bacterium", "pulls one package in."]),
         (24.9, 28.5, ["**Step 2:** an enzyme snips off", "one end of the tag."]),
@@ -1818,7 +1818,7 @@ def label_set(name, t, v):
         add(14.6, 16.45, pl2("ROUND", "STAPHYLOCOCCUS", c2), 700, 1400, v.T((b[0], b[1] + b[2] * 0.7)), c2)
     elif name == "wrapped":
         c = hx('#ffd0ec'); g = wrapped_main(v, t)
-        add(17.45, 19.15, pl2("SEALED PACKAGE" if ALT else "WRAPPED SMELL", "ODOURLESS PRECURSOR", c), 500, 1270, g['gly'], c)
+        add(17.45, 19.15, pl2("SEALED PACKAGE" if not ALT else "WRAPPED SMELL", "ODOURLESS PRECURSOR", c), 500, 1270, g['gly'], c)
     elif name == "gate":
         c = hx('#a8f0d0')
         if t < 22.1: add(20.95, 22.02, pl2("BACTERIUM", "STAPHYLOCOCCUS HOMINIS", c), 478, 668, v.T(bc_pt(14.0, 9.0)), c)

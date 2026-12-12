@@ -3,7 +3,7 @@
   python render_sweat.py                  render all scenes, concat, add audio -> out/sweat.mp4
   python render_sweat.py gate snip          re-render only these scenes, then concat + audio again
   python render_sweat.py --audio          (re)build out/sweat_audio.wav before muxing
-  python render_sweat.py --alt             render only the alternate `wrapped` scene and mux out/sweat_alt.mp4 (shares all other parts)
+  python render_sweat.py --alt             render only the unused first `wrapped` caption and mux out/sweat_alt.mp4 (shares all other parts)
 """
 import subprocess, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -93,7 +93,7 @@ def main(args):
     OUT.mkdir(exist_ok=True); PARTS.mkdir(exist_ok=True); FRAMES.mkdir(exist_ok=True)
     if "--sheet" in args: return sheet()
     out = "sweat.mp4"
-    if "--alt" in args:                                                   # alternate caption for `wrapped` only -> out/sweat_alt.mp4
+    if "--alt" in args:                                                   # unused first caption for `wrapped` only -> out/sweat_alt.mp4
         os.environ["SWEAT_ALT"] = "1"; out = "sweat_alt.mp4"; args = [a for a in args if a not in ("--audio",)] + ["wrapped"]
     t0 = time.time()
     from scenes_sweat import SCN
