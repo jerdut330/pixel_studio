@@ -1,0 +1,19 @@
+rendered end
+rendered hook
+rendered crowd
+rendered cool
+rendered thick
+rendered wrapped
+rendered gate
+rendered snip
+rendered free
+rendered twist
+audio ok -> D:\Projects\pixel-studio\out\sweat_audio.wav 45.00 s
+done -> D:\Projects\pixel-studio\out\sweat.mp4  (1183 s)
+mp4 loop: decoded frames 2, first vs last diff px: 0, max abs: 0
+rendered wrapped
+done -> D:\Projects\pixel-studio\out\sweat_alt.mp4  (107 s)
+mp4 loop: decoded frames 2, first vs last diff px: 0, max abs: 0
+sheet -> D:\Projects\pixel-studio\out\sweat_sheet.png
+loop first==last: True diff px: 0
+ALLDONE
