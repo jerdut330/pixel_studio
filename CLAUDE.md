@@ -96,3 +96,17 @@ Files:
 - NCBI Bookshelf/StatPearls and PubMed block automated fetching (captcha). For full text use Europe PMC (`https://www.ebi.ac.uk/europepmc/webservices/rest/<PMCID>/fullTextXML`) or OpenStax; mark anything only seen in a search summary as unverified.
 - Competitor @8bit_sciences: never copy their topics' framing or visuals.
 - Save my plan usage: one agent at a time, don't loop beyond 2 review rounds. Models and effort are set in each agent's frontmatter (2026-12-10): ideator haiku/medium; image-scout sonnet/medium; storywriter, anatomist, reviewer sonnet/high; animator opus/high (try `xhigh` only when a build keeps failing). Don't move the reviewer, anatomist or image-scout to haiku: they judge pictures and anatomy.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are local markdown files under `.scratch/<feature>/` (no git remote). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created lazily. See `docs/agents/domain.md`.

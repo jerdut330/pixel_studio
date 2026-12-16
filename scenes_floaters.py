@@ -6,14 +6,9 @@ import platform as _platform
 def _no_wmi(*a): raise OSError("WMI query skipped")
 _platform._wmi_query = _no_wmi      # this machine's WMI service hangs; scipy's import asks it for the CPU arch (process-local)
 from lib import *
-import scenes_stomachgrowl as GR
-import scenes_breath2 as B2                                # rib / lung / heart polygons only, until body.py exists
 import avatar as AV
 from functools import lru_cache
-from kit import (YY, XX, BAY, BAYER4, compose, erode, fade_top, BAYF, lab, grid_world, _masked, View, shade4, dimm, hsh,
-                 pl2, LBIG, LSM, fg_particles, vor2, paint, blend_px, Cells, speckle, bands)
-from scenes_gum import BODY_FILL, BODY_LINE       # body outline: still in the old file until body.py
-
+from kit import (YY, XX, BAY, BAYER4, BAYF, lab, grid_world, View, shade4, fg_particles, Cells, speckle, bands)
 TOTAL = 45.0
 
 SCN = [("hook",0,4.6), ("still",4.6,8.6), ("threads",8.6,16.6), ("chase",16.6,24.6),
@@ -43,66 +38,6 @@ def cam_keys(keys, t):
     """[(t, z, cx, cy)] -> (z, (cx, cy)); zoom eased in log space"""
     lz, cx, cy = keyed([(k[0], math.log(k[1]), k[2], k[3]) for k in keys], t)
     return math.exp(lz), (cx, cy)
-
-BONE_R = ramp('#6a5f48', '#bfae8a', '#d9c9a0', '#e8dcc0', '#f6ecd0')
-GH_MAP = [(BODY_FILL, hx('#2a1618')), (BODY_LINE, hx('#b08070')), (AV.SEAM, mix(hx('#b08070'), hx('#2a1618'), 0.45))]
-def _warm(L):
-    out = []
-    for im in (L.back, L.front):
-        a = np.array(im); rgb = a[..., :3]
-        for src, dst in GH_MAP:
-            m = (rgb == np.array(src, np.uint8)).all(-1); rgb[m] = dst
-        out.append(Image.fromarray(a, "RGBA"))
-    return L._replace(back=out[0], front=out[1])
-
-def _rib_overlay(im, v):
-    """clavicles, ribs, cartilage and sternum in dim ivory, drawn after the heart"""
-    z = v.z; lw = max(1, int(round(1.5 * z))); T = v.T
-    base = np.array(im); lay = im.copy(); d = ImageDraw.Draw(lay)
-    R = B2.rib_lines2(0.0)
-    for pts in B2.STERN2: d.polygon([T(q) for q in pts], fill=BONE_R[2], outline=BONE_R[0])
-    for sg in (1, -1):
-        cl = [T((135 + sg * 5, 179)), T((135 + sg * 26, 176)), T((135 + sg * 52, 183 if sg > 0 else 184))]
-        d.line([(x, y + lw) for x, y in cl], fill=BONE_R[0], width=lw); d.line(cl, fill=BONE_R[3], width=lw + 1)
-        for i in range(8):
-            pts = R[(sg, i)]; c1 = lerp2(pts[0], pts[1], 0.55)
-            d.line([T(pts[0]), T(c1)], fill=BONE_R[1], width=lw)
-            b = [T(c1)] + [T(q) for q in pts[1:]]
-            d.line([(x, y + lw) for x, y in b], fill=BONE_R[0], width=lw); d.line(b, fill=BONE_R[3], width=lw)
-            d.line([(x, y - 0.5 * lw) for x, y in b], fill=BONE_R[4], width=1)
-    la = np.array(lay); m = (la != base).any(2); out = base.copy()
-    out[m] = (base[m] * 0.42 + la[m] * 0.58).astype(np.uint8); im.paste(Image.fromarray(out))
-
-def _unblue(a, win):
-    """older organ layers (02-05) use slate / violet tones: swap red and blue wherever blue wins -> warm brown / rose"""
-    b = a[win]; sel = b[:, 2] > b[:, 0]; b[sel] = b[sel][:, ::-1]; a[win] = b
-
-def organs_layer(B0, v, win, t, hb, stage):
-    """stage 1 = ribs over the warm chest wall; stage 2 = lungs, throbbing heart, liver, stomach, gut, ribs on top"""
-    Xi = B0.copy()
-    if stage == 1:
-        a = np.array(Xi); d1, gap, _, _, _, _ = vor2(v.WX / 7.0, v.WY / 2.6, 12.0)
-        shade4(a, win, ramp('#2a1210', '#4a1e20', '#5e282a', '#6e3232', '#7e3c3a'), 0.55 - 0.004 * (v.WY - 200) + 0.2 * (gap - 0.3), outline=False)
-        a[win & (gap < 0.08)] = hx('#3e181a')
-        Xi = Image.fromarray(a); GR.spine_bone(ImageDraw.Draw(Xi), v); _rib_overlay(Xi, v)
-        return _masked(Xi, B0, win)
-    GR.gut_section(Xi, v, GR.fed_state(t), win)
-    a = np.array(Xi); _unblue(a, win)
-    cur = [(p[0], p[1]) for p in GR.DIAPH]
-    lung = np.zeros(win.shape, bool)
-    for pts, cx in ((B2.LUNG_R2, 106), (B2.LUNG_L2, 168)): lung |= v.poly([B2.lung_tf(p, 0.0, cx) for p in pts])
-    lung &= win & (v.WY < np.interp(v.WX, [p[0] for p in cur], [p[1] for p in cur]) - 1)
-    c = Cells(v.WX, v.WY, v.z, (5.5, 5.0), seed=14.0)                     # lungs: warm rose, alveolar cells, branching airways kept
-    keep = a.copy()
-    shade4(a, lung, ramp('#5a2826', '#8a4a46', '#a86058', '#c07a70', '#d8988a'), c.dome(base=0.5, k=0.26, rim=0.2) - 0.3 * np.abs(v.WX - 135) / 70 + 0.1, outline=True)
-    air = lung & (keep.astype(int).sum(2) > 215); a[air] = hx('#e0b4a0')
-    dimm(a, lung, 0.85); dimm(a, win & (v.WY > 236), 0.92)
-    Xi = Image.fromarray(a); B2.heart2(Xi, v.T, v.z, 0.0, hb)
-    a = np.array(Xi); _unblue(a, win)
-    hm = (np.hypot((v.WX - 147) / 22.0, (v.WY - 214) / 22.0) < 1) & win     # the heart is the brightest thing in the chest
-    q = a[hm].astype(float); a[hm] = np.clip(q * np.array([1.45, 1.12, 1.05]) + 8, 0, 255).astype(np.uint8)
-    Xi = Image.fromarray(a); _rib_overlay(Xi, v)
-    return _masked(Xi, B0, win)
 
 def throb_at(t):
     if t < 3.2 or t >= T_FLASH: return 0.0
@@ -219,31 +154,41 @@ CAMEO_CROP = (102, 91)
 
 CAMEOS = [(4.6,"neutral"),(5.12,"glance"),(5.45,"glance_worry"),(6.8,"bored"),
           (8.6,"curious"),(11.7,"puzzled"),(14.75,"surprised"),(16.6,"neutral"),
-          (17.45,"glance"),(19.6,"glance_worry"),(21.6,"wince"),(23.4,"glance_worry"),
+          (17.45,"glance"),(19.6,"glance_worry"),(21.6,"bored"),(23.4,"glance_worry"),
           (24.6,"puzzled"),(27.4,"curious"),(30.6,"surprised"),(34.68,"smile"),
           (36.6,"neutral"),(36.92,"glance"),(37.72,"glance_worry"),(38.42,"smile")]
 
 def draw_cameo(im,t):
     expr = next(e for ts,e in reversed(CAMEOS) if ts<=t)
     if AV.idle_blink(t,3.7,.10,.28) and expr in ('neutral','curious','puzzled'): expr='blink'
-    if t>=38.88: return
+    if t>=38.6: return
     a = AV.avatar_sprite("A",expr)
     x0,y0,x1,y1 = CAMEO_BOX
     bob = round(u(t,12.5,14.8)*u(t,16.75,16.45)*3 + u(t,34.7,34.85)*u(t,35.1,34.9)*2)
     c = Image.new('RGB',(68,66),hx('201b20'))
     sl = np.s_[91+bob:157+bob,102:170]
     c.paste(Image.fromarray(a.rgb[sl]),(0,0),Image.fromarray(a.body[sl]))
-    if expr.startswith("glance"):
+    if expr.startswith("glance") or (21.6<=t<23.4):
         for x in (23,43): side_eye(c,x,38-bob,1)
     ImageDraw.Draw(c).rounded_rectangle((0,0,67,65),7,outline=hx('ce9f76'))
     mask = Image.new("L",c.size)
     ImageDraw.Draw(mask).rounded_rectangle((0,0,67,65),7,255)
     im.paste(c,(x0,y0),mask)
 
+STILL_MOVE=(4.95,8.39)
+REPLAY_MOVE=(37.,38.37)
+COAST=(18.15,24.48)
+FACE_MOVE=(34.75,35.8)
+SKY_MOVE=(35.8,36.6)
+
 def drift(t):
-    return val(t,(4.6,.3),(5.3,.87),(6.5,.68),(8.15,.04),(17.35,.06),(19.6,.93),
-               (20.8,.84),(22.3,.61),(24.28,.04),(34.7,.04),(35.8,.35),(36.6,.1),
-               (37.32,.98),(38.6,.12),(39.7,.04))
+    # Normalised derivative of smoothstep. The bar and the visible object
+    # share the same motion interval even when the camera cuts or zooms.
+    for a,b in (STILL_MOVE,COAST,FACE_MOVE,SKY_MOVE,REPLAY_MOVE):
+        if a<=t<=b:
+            k=(t-a)/(b-a)
+            return 4*k*(1-k)*(.36 if a in (34.75,35.8) else .97)
+    return 0.
 
 # Normalized sky silhouette. Use a single control polygon for every projection.
 BEND = [(-1,.16),(-.76,.08),(-.55,-.27),(-.32,-.37),(-.13,-.22),
@@ -297,7 +242,90 @@ def side_eye(im,x,y,z):
             d.rectangle([i,j,i+max(0,round(z)-1),j+max(0,round(z)-1)],
                         fill={'k':hx('21181c'),'t':hx('30beb2'),'w':hx('fff7dc')}[c])
 
-def body_view(t,expr,scan,z,c,ring=0):
+LEFT_SOCKET=AV.ANCHORS['eye_r']
+CROWN,NECK=83,169.95
+
+def head_camera(t):
+    # The cutaway's centre in section() at the end of the replay is (139.7,203.34).
+    # Return on the very same anchor as the scanner, with room above the tuft.
+    if t<6:
+        p=u(t,2.94,3.75)
+        dive=u(t,3.8,4.52)
+        z=logz(lerp(.72,2.16,p),9,dive)
+        x=lerp(lerp(114.48,140,p),135,dive)
+        y=lerp(lerp(126.08,196,p),240,dive)
+    else:
+        p=u(t,38.7,39.98)
+        z=lerp(2.45,.72,p)
+        x=lerp(139.7,114.48,p)
+        y=lerp(203.34,126.08,p)
+    c=(LEFT_SOCKET[0]+(135-x)/z,LEFT_SOCKET[1]+(240-y)/z)
+    return z,c
+
+def scan_head(im,v,scan,t,body):
+    # Intersect the scan with the avatar silhouette. Only bare neck is admitted
+    # below the chin, so even the top edge of the hood keeps its original pixels.
+    rgb=np.asarray(im)
+    skin=(rgb[...,0]>rgb[...,1])&(rgb[...,0]>rgb[...,2])
+    area=body & ((v.WY<155) | ((abs(v.WX-135)<7.5)&skin&(v.WY<NECK)))
+    head=Image.new('RGB',im.size,hx('371d19'))
+    d=ImageDraw.Draw(head)
+    def line(pts,c,w): stroke(d,v.P(pts),c,v.z*w)
+    def oval_at(x,y,w,h,c): oval(d,*v.T((x,y)),w*v.z,h*v.z,c)
+    def shape(pts,c): d.polygon(v.P(pts),hx(c))
+
+    # Cervical vertebrae behind warm soft tissue.
+    for j in range(4):
+        y=155+4*j
+        shape([(131,y),(139,y),(140,y+2),(137,y+3),(133,y+3),(130,y+2)],'8b5936')
+        line([(132,y+1),(138,y+1)],'d6ac79',1)
+    for x in (129,141): line([(x,150),(x,170)],'a94531',1.2)
+    for w,h,c in [(24,27,'7b543b'),(22.7,25.7,'cda572'),(21,24,'aa7754'),(19.5,22,'744634')]:
+        oval_at(135,122,w,h,c)
+    shape([(114,128),(119,146),(129,155),(141,155),(151,146),(156,128)],'89583c')
+    line([(115,133),(121,145),(130,153),(140,153),(149,145),(155,133)],'c29a6a',1.7)
+    line([(118,112),(122,106),(132,101),(139,101)],'dfc18b',1)
+    shape([(135,130),(131,140),(133,142),(135,141),(137,142),(139,140)],'492523')
+    # Maxilla and scalloped cheek edges around the nasal opening.
+    line([(129,147),(135,146.5),(141,147)],'4a2b20',1)
+    for sign in (-1,1):
+        def cheek(path): return [(135+dx*sign,dy) for dx,dy in path]
+        shape(cheek([(8,139),(16,136),(18,132),(17,139),(8,144)]),'6a392b')
+        line(cheek([(5,142),(7,139),(16,136),(18,133)]),'dea875',1.3)
+        line(cheek([(9,145),(8,147),(6,149)]),'bd8858',1.2)
+        line(cheek([(3,118),(7,116),(13,117),(19,121)]),'d5a369',1.5)
+        line(cheek([(17,113),(19,119),(19,125)]),'81533a',1.2)
+    for x in (126,144):
+        on=x==144
+        for w,h,c in [(9.4,9.8,'f4d291'),(8.1,8.7,'622d21'),(7.5,7.7,'a96632')]:
+            oval_at(x,129,w,h,c if on else mix(hx(c),hx('41251c'),.32))
+        for sg in (-1,1):
+            line([(x+sg*7,128),(x+sg*5,130)],'db6650',3)
+            line([(x+1,129+sg*8),(x,129+sg*4)],'e98452',2.2)
+        for w,h,c in [(6.1,6.4,'5e2c21'),(5.5,5.6,'ffdeb0'),(4.7,4.9,'fff5d2')]:
+            oval_at(x,129,w,h,c if on else mix(hx(c),hx('5a2f20'),.38))
+        for w,c in [(3.85,'1b4234'),(3.22,'329e85'),(2.04,'1b1713')]:
+            oval_at(x-1,129,w,w,c)
+        oval_at(x-2,127.7,.8,.8,'fffce9')
+    show=area & (v.WY+1.5*BAY<=scan)
+    im.paste(head,(0,0),Image.fromarray(show))
+    d=ImageDraw.Draw(im)
+    if scan<NECK:
+        # Clip the scanner at the base of the neck, including its halo.
+        for width,c in ((4,'834f25'),(2,'f8bb47'),(1,'fff6bf')):
+            half=30-24*u(scan,148,163)
+            x1,y=v.T((135-half,scan))
+            x2,limit=v.T((135+half,NECK))
+            d.rectangle((x1,y-width+1,x2,min(y+width-1,limit)),hx(c))
+    lock=u(scan,131,145)*u(t,4.44,4.08) if t<6 else u(scan,131,145)
+    if lock>0:
+        px,py=v.T(LEFT_SOCKET)
+        r=v.z*(11+3*(1-lock)+.52*throb_at(t))
+        for i in range(8):
+            start=i*45+t*46
+            d.arc((px-r,py-r,px+r,py+r),start,start+31,YEL,max(1,round(v.z*.98)))
+
+def body_view(t,expr,scan,z,c):
     v=View(z,c)
     cx,cy,sc=AV.anchor_from_cam(z,c)
     base=grid_world(z,c)
@@ -314,29 +342,7 @@ def body_view(t,expr,scan,z,c,ring=0):
             d.rectangle((xx+1,yy-1,xx+1,yy+1),fill=hx('fff7dc'))
             d.point((xx-1,yy-1),fill=P['white'])
             d.line((xx-2,yy+1,xx-1,yy+1),fill=hx('30beb2'))
-    if scan>155 and z<4:
-        layx=_warm(AV.avatar_layers(cx,cy,sc,expr,b,1,xray_head=0))
-        win=layx.window & (v.WY<251)
-        a=base.copy()
-        a.paste(layx.back,(0,0),layx.back)
-        dep=scan-v.WY
-        front=np.array(a)
-        for stage,m in ((1,win&(dep<=26)),(2,win&(dep>26))):
-            if (m&(dep>0)).any():
-                front[m]=organs_layer(a,v,win,t,1+.13*throb_at(t),stage)[m]
-        f=Image.fromarray(front)
-        f.paste(layx.front,(0,0),layx.front)
-        im.paste(f,(0,0),Image.fromarray(win&(dep>BAY*5)))
-        if scan<274:
-            sy=v.T((0,scan))[1]
-            for i,col in ((5,'716333'),(3,'db964f'),(1,'fff7b2')):
-                ImageDraw.Draw(im).line([v.T((56,scan)),v.T((214,scan))],fill=hx(col),width=i)
-    if ring>0:
-        px,py=v.T(AV.ANCHORS['eye_r'])
-        r=z*(8+4*(1-ring))
-        d=ImageDraw.Draw(im)
-        for i in range(8):
-            d.arc((px-r,py-r,px+r,py+r),i*45+t*65,i*45+30+t*65,YEL,max(1,int(z)))
+    if scan>CROWN: scan_head(im,v,scan,t,lay.body)
     return im
 
 def exterior(t):
@@ -345,24 +351,21 @@ def exterior(t):
     expr = next(e for k,e in reversed([(0,'neutral'),(.5,'glance'),(1.2,'glance_worry'),
         (38,'smile'),(40.1,'curious'),(40.8,'bored'),(41.7,'glance'),(42.22,'glance_worry'),
         (43.2,'blink'),(43.32,'neutral')]) if t>=k)
-    scan=val(t,(2.7,155),(3.36,223),(3.85,282),(39.05,282),(39.94,155))
-    dive=u(t,3.8,4.47) if hook else 0
-    z=logz(.72,9,dive)
-    c=lerp2((172.5,287.222222),(144+u(t,4.1,4.47),129),dive)
-    # Keep the target on the shortest screen path, even at the steep end of a push.
-    c=(144+u(t,4.1,4.47)+(1-dive)*20.52/z,129+(1-dive)*113.92/z) if hook else c
-    im=body_view(t,expr,scan,z,c,u(t,3.25,3.55)*u(t,4.45,4.1))
+    scan=lerp(CROWN,NECK,u(t,2.7,4.1) if hook else u(t,40.,38.7))
+    z,c=head_camera(t)
+    im=body_view(t,expr,scan,z,c)
     d=ImageDraw.Draw(im)
     if (1.22<t<1.76 or 42.23<t<42.78):
         for i in range(3):
             d.line([(82,108+i*7),(74,104+i*10)],fill=YEL,width=2)
     if 4.1<=t<4.44:
         im=Image.blend(im,Image.new('RGB',im.size,'white'),u(t,4.44,4.135))
-    if t<4.17 or t>38.88:
+    if t<3.08 or t>39.74:
         x,y=keyed([(0,188,128),(.52,183,126),(1.24,206,123),(2.2,221,127),(3.1,229,128),
                    (39.3,229,128),(41.65,195,125),(42.17,220,126),(42.73,227,129),
                    (43.7,188,128)],t)
-        sky(im,(136,94,261,158),x,y,24)
+        offset=round(142*(u(t,2.72,3.08) if hook else u(t,40.,39.74)))
+        sky(im,(136+offset,94,261+offset,158),x+offset,y,24)
     return im
 
 
@@ -455,7 +458,7 @@ def front(t):
         skin.paste(im,(0,0),Image.fromarray(m))
         im=skin
     if t<8.36:
-        f=u(t,4.95,8.39)
+        f=u(t,*STILL_MOVE)
         sky(im,(24,299,232,390),69+113*f,345-5*math.sin(f*math.pi),37)
     return im
 
@@ -641,18 +644,46 @@ def rays(im,v,t,cy,replay):
                 if dist>=cut: break
                 passed=(j==0 and k==5)
                 b=path.at(cut) if cut<dist+path.seg[k] else b
-                stroke(d,[a,b],'997c49' if passed else ('fffac2' if j==0 else 'f4c454'),
+                ray='997c49' if passed else ('fffac2' if j==0 else 'f4c454')
+                if replay: ray='877945' if passed else ('e8c876' if j==0 else 'b6934a')
+                stroke(d,[a,b],ray,
                        2 if not passed and j==0 and v.z>2 else 1)
-            for k in range(3):
+            for k in range(0 if replay else 3):
                 i=((t*1.14+k/3)%1)*path.L
                 if i<cut and (j!=0 or i<sum(path.seg[:5])):
                     stroke(d,[path.at(i),path.at(min(i+4,cut))],'fffede',2)
     if replay:
-        a=math.asin(goal/81)
-        for m in (0,1,2):
-            p=[v.T((81+m)*math.cos(a+q*.016),(81+m)*math.sin(a+q*.016)) for q in range(-10,11)]
-            stroke(d,p,['8d512b','522a21','693220'][m],3)
+        # Emphasise the sensory lining at this zoom. Keep the vessel fork
+        # pinned in globe coordinates while the dim footprint travels past it.
+        old=np.asarray(im)
+        def arc(r,start,end,col,w):
+            stroke(d,[v.T(r*math.cos(q),r*math.sin(q)) for q in np.linspace(start,end,58)],col,w)
+        for r,col,w in [(80,'ae5336',11),(79,'ffc880',8),(80,'ef8145',4),(83,'f4b05f',2)]:
+            arc(r,-.30,.96,col,w)
+        for q in np.arange(-.30,.96,.043):
+            stroke(d,[v.T(r*math.cos(q),r*math.sin(q)) for r in (77.8,82.1)],'e18b48')
+        # Feather the ends of the enlarged sensory strip into the normal lining.
+        # The fixed fork splits just outside the footprint near the sensor band.
+        for path in [[(88,5),(87,13),(85,20),(82,29),(80,36)],
+                     [(85,20),(82,22),(80,23),(77,26)]]:
+            curve(d,[v.T(x,y) for x,y in path],'55131a',4)
+            curve(d,[v.T(x,y) for x,y in path],'ec452b',2)
+        # Step the penumbra, and darken existing colours rather than painting
+        # a solid dark mark, so the wall remains visible beneath it.
+        dx,dy=(XX-v.ox)/v.z,(YY-v.oy)/v.z
+        radius=np.hypot(dx,dy)
+        theta=np.arctan2(dy,dx)-v.angle
+        gap=np.abs(theta-math.asin(goal/81))
+        alpha=sstep(71,76,radius)*(1-sstep(83,87,radius))*(1-sstep(.094,.265,gap))
+        edge_alpha=sstep(-.3,-.12,theta)*(1-sstep(.73,.96,theta))
+        a=old+(np.array(im,dtype=float)-old)*edge_alpha[...,None]
+        a=(a*(1-.83*np.round(alpha*9)/9)[...,None]).astype('uint8')
+        im.paste(Image.fromarray(a))
     return target
+
+def replay_curl(t):
+    f=u(t,*REPLAY_MOVE)
+    return 78+101*f,358-4*math.sin(f*math.pi),36
 
 def section(t,scene):
     # Camera locking starts exactly when the globe stops. The vessel fork and
@@ -666,7 +697,7 @@ def section(t,scene):
         z,c=cam_keys([(17,1.04,-6,-5),(19,1.12,-6,-5),(20.8,1.73,20,15)],t)
         a=.235*u(t,17.4,20.8)
         # Continuous relative velocity through the stop.
-        cy=4+20*u(t,18.15,24.48)
+        cy=4+20*u(t,*COAST)
     elif scene=='light':
         z,c=cam_keys([(24.6,1.96,5,16),(26.65,1.96,5,16),(28.2,1.32,-23,10),
                       (29.6,1.32,-23,10)],t)
@@ -678,15 +709,14 @@ def section(t,scene):
     else:
         z,c=.94,(-5,39)
         a=.205*u(t,36.88,37.48)
-        cy=4+20*u(t,37,38.37)
+        cy=4+20*u(t,*REPLAY_MOVE)
     v=Section(z,c,a)
     im=socket(v,t)
     light=rays(im,v,t,cy,replay) if scene in ('light','end') else None
     focus=u(t,11.7,12.9) if scene=='threads' else 0
     pts=fibres(im,v,t,cy,focus)
     if replay:
-        f=(cy-4)/20
-        sky(im,(22,321,232,397),78+101*f,358-4*math.sin(f*math.pi),36)
+        sky(im,(22,321,232,397),*replay_curl(t))
     return im,dict(clump=pts[58],light=light,thread=pts[23],gel=v.T(13,-26))
 
 
@@ -804,7 +834,11 @@ def retinal_frame(t):
     dist=np.abs(YY-y-.056*(XX-120))
     k=dim*(1-sstep(24,56,dist))*(1-sstep(183,194,XX-edge(YY)))
     k=np.floor(7*k+BAY)/7
-    return Image.fromarray((a*(1-.68*k[...,None])).astype(np.uint8))
+    out=(a*(1-.68*k[...,None])).astype(np.uint8)
+    # Top gutter separates both rows of the retina label from the actual cells.
+    # Keep the subject and shadow in their original positions below the gutter.
+    m=sstep(132,154,YY)
+    return Image.fromarray((out*m[...,None]+np.array([33,25,21])*(1-m[...,None])).astype(np.uint8))
 
 @lru_cache(None)
 def fundus():
@@ -845,7 +879,7 @@ def shadow(t):
     if t<34.72: return retinal_frame(t)
     if t<35.8:
         im=fundus().copy()
-        x=110+16*u(t,34.75,35.8)
+        x=110+16*u(t,*FACE_MOVE)
         footprint(im,x,246,79,-1)
         if t<35:
             old=retinal_frame(t)
@@ -856,28 +890,38 @@ def shadow(t):
             im=old
         return im
     im=sky_base(LW,LH).copy()
-    footprint(im,126+19*u(t,35.8,36.7),246,79)
+    footprint(im,126+19*u(t,*SKY_MOVE),246,79)
     return im
 
 
 def label_set(name,t,targets):
-    def plate(a,b,name,x,y,target=None,color=MINT,small=None,size=48):
-        lines=[[(name,size,color)]]
-        if small: lines.append([(small,40,mix(color,P['white'],.52))])
+    # 64 px Silkscreen gives a measured 40 px capital height in the final frame.
+    def plate(a,b,name,x,y,target=None,color=MINT,small=None):
+        lines=[[(name,64,color)]]
+        if small: lines.append([(small,64,mix(color,P['white'],.52))])
         return (min(u(t,a,a+.1),u(t,b,b-.1)),lambda d: lab(d,lines,x*SC,y*SC,target,color))
-    if name=='still': return [plate(5.04,8.05,"your view",117,279,(117,299))]
+    if name=='still': return [plate(5.04,8.22,"your view",117,276,(117,299))]
     if name=='threads':
-        return [plate(9.06,10.62,"clear gel",143,177,targets['gel'],MINT,"(vitreous)"),
-                plate(13.18,14.37,"threads",106,170,targets['thread'],YEL,"(collagen)")]
+        return [plate(9.06,10.62,"clear gel",143,172,targets['gel'],MINT,"(vitreous)"),
+                plate(13.18,14.37,"threads",106,161,targets['thread'],YEL,"(collagen)")]
     if name=='chase': return [plate(20.88,24.39,"clump",151,306,targets['clump'],YEL)]
     if name=='light':
         return [plate(25,26.63,"clump",173,309,targets['clump'],YEL),
-                plate(28.22,29.6,"daylight",52,156,targets['light'],YEL)]
-    if name=='shadow':
-        return [plate(33,34.68,"light-sensing layer",114,105,(edge(152),152),YEL,"(retina)",40),
-                plate(35.81,36.59,"eye floater",131,317,(126+19*u(t,35.8,36.7)+.32*79,271),hx('ffea99'))]
+                plate(28.22,29.6,"daylight",54,148,targets['light'],YEL)]
+    if name=='shadow' and t<34.8:
+        return [plate(33,34.68,"light-sensing",114,96,rc(5,159),YEL,"layer (retina)")]
+    if name in ('shadow','end') and 35.8<=t<38.14:
+        if name=='shadow':
+            start=(126+19*u(t,*SKY_MOVE),246,79)
+            anchor=bend(*start)[54]
+            y=310
+        else:
+            # Hit the top edge of the small curl, so the leader never crosses it.
+            start=replay_curl(t)
+            anchor=bend(*start)[27]
+            y=301
+        return [plate(35.8,38.14,"eye floater",127,y,anchor,hx('ffea99'))]
     return []
-
 TOP=np.minimum(.36+.64*sstep(63,160,YY),1-.28*sstep(395,472,YY))
 def draw_lo(name,t):
     targets={}
@@ -886,20 +930,23 @@ def draw_lo(name,t):
     elif name=='shadow': im=shadow(t)
     elif name=='end' and t>=38.48:
         body=exterior(t)
-        if t>=39.07: return body,targets
+        if t>=39.06: return body,targets
         im,_=section(t,'end')
-        # Contract around the globe first, then let that disk fall back into the socket.
-        iris=u(t,38.48,38.7)
-        mask=Image.new('L',im.size)
-        rad=round(lerp(345,103,iris))
-        ImageDraw.Draw(mask).ellipse((135-rad,203-rad,135+rad,203+rad),255)
-        k=u(t,38.62,39.07)
-        x=lerp(135,115,k)
-        y=lerp(203,126,k)
-        s=logz(1,.045,k)
+        z,c=head_camera(t)
+        px,py=View(z,c).T(LEFT_SOCKET)
+        src_x,src_y=139.7,203.34
+        # Collapse concentrically into the same eye. The camera is already
+        # aligned before the head appears. No cutaway travel over the torso.
+        iris=u(t,38.48,38.70)
+        # The circular return window fits above the collar at its largest.
+        # Dissolve the surroundings before contracting the aperture.
+        im=Image.fromarray((np.asarray(im)*TOP[...,None]).astype('uint8'))
+        radius=np.hypot(XX-src_x,YY-src_y)
+        mask=Image.fromarray(np.where((radius<=88)|(BAY>=iris),255,0).astype('uint8'))
+        s=logz(1,.054,u(t,38.7,39.06))
         im=im.resize((max(1,round(LW*s)),max(1,round(LH*s))),Image.Resampling.NEAREST)
         mask=mask.resize(im.size,Image.Resampling.NEAREST)
-        body.paste(im,(round(x-135*s),round(y-203*s)),mask)
+        body.paste(im,(round(px-src_x*s),round(py-src_y*s)),mask)
         return body,targets
     else: im,targets=section(t,name)
     if name not in ('still','end') and not (name=='shadow' and t>=35.8):

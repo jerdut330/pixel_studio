@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d101c">
+<title>Dungeon Divers</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1><canvas id="title" width="250" height="29" aria-label="Dungeon Divers">Dungeon Divers</canvas></h1>
+    <nav aria-label="Game options">
+      <button id="sound" aria-label="Mute sound" title="Mute sound"><canvas data-icon="sound"></canvas></button>
+      <button id="help" aria-label="How to play" title="How to play"><canvas data-icon="help"></canvas></button>
+      <button id="restart" aria-label="Restart run" title="Restart run"><canvas data-icon="restart"></canvas></button>
+    </nav>
+  </header>
+  <div class="game">
+    <section class="frame world" aria-label="Dungeon">
+      <div class="strip">
+        <canvas data-icon="stairs"></canvas><strong id="floor"></strong>
+        <span id="room"></span>
+        <span class="key"><canvas data-icon="key"></canvas><span id="key"></span></span>
+      </div>
+      <div class="map">
+        <canvas id="board" width="420" height="318" tabindex="0" aria-label="Dungeon map. Use arrow keys or click to move and attack."></canvas>
+        <div id="tip" hidden></div>
+      </div>
+      <div class="foot">
+        <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move
+        <span class="mouse"><canvas data-icon="mouse"></canvas> Click to move or attack</span>
+        <span class="touch">Tap to move or attack</span>
+        <span class="turn">Turn <b id="turn"></b></span>
+      </div>
+    </section>
+    <aside>
+      <section class="frame hero" aria-label="Character">
+        <div class="identity">
+          <div class="portrait"><canvas id="face" width="32" height="32"></canvas></div>
+          <div class="vitals">
+            <div class="name"><h2>Knight</h2><strong id="level"></strong></div>
+            <div class="meter hp"><div></div><b></b></div>
+            <div class="meter xp"><div></div><b></b></div>
+          </div>
+        </div>
+        <div class="stats">
+          <span title="Attack"><canvas data-icon="sword"></canvas><b id="atk"></b></span>
+          <span title="Defense"><canvas data-icon="shield"></canvas><b id="def"></b></span>
+          <span title="Gold"><canvas data-icon="coin"></canvas><b id="gold"></b></span>
+        </div>
+      </section>
+      <section class="frame controls" aria-label="Actions">
+        <h2>Actions</h2>
+        <button class="action" id="attack" title="Strike an adjacent enemy or approach the closest one"><canvas data-icon="attack"></canvas>Attack<kbd>1</kbd></button>
+        <button class="action" id="spin" title="Hit all enemies within two tiles. Recharges in four turns."><canvas data-icon="spin"></canvas>Whirlwind <small></small><kbd>2</kbd></button>
+        <button class="action" id="heal" title="Restore up to 14 HP"><canvas data-icon="potion"></canvas>Potion <small></small><kbd>3</kbd></button>
+      </section>
+      <section class="frame history">
+        <h2><canvas data-icon="scroll"></canvas>Adventure log</h2>
+        <ol id="log" aria-live="polite" aria-relevant="additions"></ol>
+      </section>
+    </aside>
+  </div>
+</main>
+<dialog aria-labelledby="heading">
+  <h2 id="heading"></h2>
+  <div id="description"></div>
+  <div id="choices"></div>
+</dialog>
+<script src="art.js"></script>
+<script src="map.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
+
